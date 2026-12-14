@@ -43,6 +43,8 @@ export default function App() {
   const [localTable, setLocalTable] = useState<LocalTable | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
+  /* 初始化失败时把原因直接显示在页面上，别只留一个无限转圈 */
+  const [initError, setInitError] = useState('');
   const [reloadSeq, setReloadSeq] = useState(0);
   /* 读记录失败时的兜底：退回宿主汇总（不支持筛选） */
   const [fallback, setFallback] = useState<IData>([]);
@@ -87,32 +89,49 @@ export default function App() {
 
     async function init() {
       setReady(false);
-      const list = await api!.getTableList();
-      if (!alive) return;
-      setTables(list);
+      setInitError('');
+      try {
+        const list = await api!.getTableList();
+        if (!alive) return;
+        setTables(list);
 
-      let next = await api!.getConfig();
-      if (!next && list[0]) {
-        const fields = await api!.getFieldList(list[0].id);
-        next = buildDefaultConfig(list[0].id, fields);
+        let next = await api!.getConfig();
+        if (!next && list[0]) {
+          const fields = await api!.getFieldList(list[0].id);
+          next = buildDefaultConfig(list[0].id, fields);
+        }
+        if (!alive) return;
+
+        if (!next) {
+          setConfig(null);
+          return;
+        }
+
+        setConfig(next);
+
+        // 元数据拿不到也不能卡住首帧：空列表顶多让下拉暂时是空的
+        let cats: ICategory[] = [];
+        let rng: IDataRange[] = [];
+        try {
+          [cats, rng] = await Promise.all([
+            api!.getFieldList(next.tableId, next.viewId),
+            api!.getTableDataRange(next.tableId),
+          ]);
+        } catch (error) {
+          console.warn('[插件] 字段列表/数据范围读取失败：', error);
+        }
+        if (!alive) return;
+        setCategories(cats);
+        setRanges(rng);
+      } catch (error) {
+        console.error('[插件] 初始化失败：', error);
+        if (alive) {
+          setConfig(null);
+          setInitError(error instanceof Error ? error.message : String(error));
+        }
+      } finally {
+        if (alive) setReady(true);
       }
-      if (!alive) return;
-
-      if (!next) {
-        setConfig(null);
-        setReady(true);
-        return;
-      }
-
-      setConfig(next);
-      const [cats, rng] = await Promise.all([
-        api!.getFieldList(next.tableId, next.viewId),
-        api!.getTableDataRange(next.tableId),
-      ]);
-      if (!alive) return;
-      setCategories(cats);
-      setRanges(rng);
-      setReady(true);
     }
 
     init();
@@ -478,7 +497,7 @@ export default function App() {
         {pending ? (
           <div className="placeholder">{t('app.loadingData')}</div>
         ) : !config ? (
-          <div className="placeholder">{t('app.noConfig')}</div>
+          <div className="placeholder">{initError || t('app.noConfig')}</div>
         ) : loadError && !fallback.length ? (
           <div className="placeholder">
             {t('app.loadTableFailed', { error: loadError })}

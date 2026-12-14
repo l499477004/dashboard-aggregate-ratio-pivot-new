@@ -111,32 +111,43 @@ class SdkHost implements HostApi {
   }
 
   async getTableList(): Promise<TableMeta[]> {
-    const tables = await bitable.base.getTableList();
-    return Promise.all(tables.map(async table => ({ id: table.id, name: await table.getName() })));
+    const tables = await withTimeout(bitable.base.getTableList(), 5000);
+    return withTimeout(
+      Promise.all(tables.map(async table => ({ id: table.id, name: await table.getName() }))),
+      5000,
+    );
   }
 
   async getFieldList(tableId: string, viewId?: string): Promise<ICategory[]> {
-    const table = await bitable.base.getTable(tableId);
     /*
      * 飞书发布规范：拉字段列表要用 View 模块，保证返回顺序和视图里看到的一致。
-     * Table 模块的 getFieldMetaList 顺序不稳定，配置面板的下拉会跟着乱跳。
-     * 指定视图不存在（比如视图被删了）就退回第一个视图，总比空列表好。
+     * 但仪表盘插件里 View 模块不一定可用（实测会卡住/抛错），所以加超时兜底：
+     * 拿不到就退回 dashboard.getCategories，宁可顺序不保证，也不能让整页卡在「正在读取数据」。
      */
-    const views = await table.getViewList();
-    const view = (viewId ? views.find(item => item.id === viewId) : undefined) ?? views[0];
-    if (!view) return [];
-    const metas = await view.getFieldMetaList();
-    return metas.map(meta => ({ fieldId: meta.id, fieldName: meta.name, fieldType: meta.type }));
+    try {
+      const table = await withTimeout(bitable.base.getTable(tableId), 3000);
+      const views = await withTimeout(table.getViewList(), 3000);
+      const view = (viewId ? views.find(item => item.id === viewId) : undefined) ?? views[0];
+      if (view && typeof view.getFieldMetaList === 'function') {
+        const metas = await withTimeout(view.getFieldMetaList(), 3000);
+        if (metas?.length) {
+          return metas.map(meta => ({ fieldId: meta.id, fieldName: meta.name, fieldType: meta.type }));
+        }
+      }
+    } catch (error) {
+      console.warn('[插件] View 模块字段列表不可用，回退 getCategories：', error);
+    }
+    return dashboard.getCategories(tableId);
   }
 
   async getTableDataRange(tableId: string): Promise<IDataRange[]> {
-    const ranges = await dashboard.getTableDataRange(tableId);
+    const ranges = await withTimeout(dashboard.getTableDataRange(tableId), 5000);
     this.rangeCache.set(tableId, ranges);
     return ranges;
   }
 
   async getConfig(): Promise<PluginConfig | null> {
-    const raw = await dashboard.getConfig();
+    const raw = await withTimeout(dashboard.getConfig(), 5000);
     const parsed = parseCustomConfig(raw.customConfig);
     const condition = raw.dataConditions?.[0];
 
@@ -251,7 +262,8 @@ class SdkHost implements HostApi {
    * 分页拉全量（单页上限 200），按 viewId 拉能顺带继承视图自带的筛选。
    */
   async loadLocalTable(tableId: string, viewId: string): Promise<LocalTable> {
-    const table = await bitable.base.getTable(tableId);
+    // 每一页都设超时：卡住时让 App 收到 error，而不是无限停在「正在读取数据」
+    const table = await withTimeout(bitable.base.getTable(tableId), 5000);
     // 字段顺序沿用 View 模块的口径，和配置面板里的下拉保持一致
     const fields: LocalField[] = (await this.getFieldList(tableId, viewId)).map(meta => ({
       fieldId: meta.fieldId,
@@ -264,11 +276,14 @@ class SdkHost implements HostApi {
 
     // 上限 500 页 = 10 万行，正常 SKU 明细远远用不到，纯粹防死循环
     for (let page = 0; page < 500; page += 1) {
-      const result = await table.getRecords({
-        pageSize: 200,
-        pageToken,
-        ...(viewId ? { viewId } : {}),
-      });
+      const result = await withTimeout(
+        table.getRecords({
+          pageSize: 200,
+          pageToken,
+          ...(viewId ? { viewId } : {}),
+        }),
+        10000,
+      );
 
       result.records.forEach(record => {
         const values: Record<string, CellValue> = {};
