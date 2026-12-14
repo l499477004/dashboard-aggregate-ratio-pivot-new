@@ -58,8 +58,9 @@ if (existsSync(join(ROOT, portable))) ok('便携版 Node 16', portable);
 else warn('便携版 Node 16', '不存在；需要时重新解压到 .node16/，或改用 nvm');
 
 // ---------- 2. 依赖 ----------
+const pkg = JSON.parse(read('package.json') || '{}');
+
 if (existsSync(join(ROOT, 'node_modules'))) {
-  const pkg = JSON.parse(read('package.json') || '{}');
   const missing = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
     (d) => !existsSync(join(ROOT, 'node_modules', d))
   );
@@ -98,6 +99,27 @@ if (!baseMatch) warn('base 配置', 'vite.config.ts 里没读到 base');
 else if (baseMatch[1] === './') ok('base 配置', "./（发布要求）");
 else fail('base 配置', `${baseMatch[1]} —— 必须是 './'，绝对路径会部署失败`);
 
+// ---------- 3.5 静态服务上架要求 ----------
+if (pkg.output === 'dist') ok('output 配置', 'dist（飞书跳过打包，直接上传该目录）');
+else if (pkg.output) warn('output 配置', `${pkg.output} —— 确认这就是要上传的目录`);
+else warn('output 配置', '未设置 output，飞书会自己构建；建议加 "output": "dist"');
+
+const trackedDist = run('git ls-files dist');
+const dirtyDist = run('git status --porcelain dist');
+if (!trackedDist) {
+  fail('dist 入库', 'dist 未被 git 跟踪，静态服务发布需要提交产物');
+} else if (dirtyDist) {
+  fail('dist 入库', `dist 有 ${dirtyDist.split('\n').length} 处未提交改动，发版会上传旧产物`);
+} else {
+  ok('dist 入库', `${trackedDist.split('\n').length} 个文件已提交`);
+}
+
+const branchName = run('git rev-parse --abbrev-ref HEAD');
+const enginesNode = (pkg.engines && pkg.engines.node) || '';
+if (!enginesNode) warn('engines 声明', 'package.json 未声明 Node 版本');
+else if (enginesNode !== '16.19.0') warn('engines 声明', `${enginesNode}，发布要求 16.19.0`);
+else ok('engines 声明', '16.19.0 / npm 8.19.3');
+
 // ---------- 4. 本地 HTTPS ----------
 const certPath = join(ROOT, '.local-https/localhost-cert.pem');
 const keyPath = join(ROOT, '.local-https/localhost-key.pem');
@@ -125,12 +147,12 @@ else {
 }
 
 // ---------- 6. 人工确认项（无法自动检测）----------
-manual('开放平台应用', '应用是否已创建并发布过版本？未发布时 OpenAPI 一律报 currently in creation status');
-manual('权限 scope', 'bitable:app:readonly（读记录）+ bitable.base / dashboard.*，提审前一次配齐');
+manual('开放平台应用', '应用是否已发布过版本？未发布时 OpenAPI 一律报 currently in creation status');
+manual('仓库地址与分支', `开放平台配置的 git 分支必须是 Node 16 工具链那条（当前 ${branchName}，指向 main）`);
+manual('权限 scope', 'bitable:app:readonly（读记录）+ bitable:app；必须选用户身份 user_access_token');
 manual('可用范围', '全员 / 指定部门，发版后再改需重新发版');
-manual('服务地址白名单', '域名、证书、填写的地址三者完全一致（含是否带 www）');
-manual('iframe 嵌入', 'Nginx 不要有 X-Frame-Options: DENY，需放行 frame-ancestors *.feishu.cn');
-manual('线上可达', 'curl -I 服务地址应 200，且 /assets/ 下带 hash 的资源可直接访问');
+manual('提审材料', '图标 240×240、名称、介绍、截图、技术文档、隐私声明');
+manual('按需加载 / 性能', '首屏 1.18MB（gzip 377KB），几万行读表耗时未压测');
 
 // ---------- 输出 ----------
 const icon = { ok: '✓', warn: '!', fail: '×', manual: '·' };
