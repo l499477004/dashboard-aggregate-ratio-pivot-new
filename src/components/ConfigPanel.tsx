@@ -420,7 +420,7 @@ export function ConfigPanel({
               {t('panel.columnWidths')}
               <span className="field-count">
                 {Object.keys(config.columnWidths).length
-                  ? t('panel.columnWidthsCount', { count: Object.keys(config.columnWidths).length })
+                  ? t('panel.columnWidthsCount', { n: Object.keys(config.columnWidths).length })
                   : t('common.auto')}
               </span>
             </label>
@@ -637,7 +637,7 @@ export function ConfigPanel({
             >
               {[0, 1, 2].map(value => (
                 <option key={value} value={value}>
-                  {t('panel.decimalsOption', { count: value })}
+                  {t('panel.decimalsOption', { n: value })}
                 </option>
               ))}
             </select>
@@ -653,7 +653,7 @@ export function ConfigPanel({
           >
             {[0, 1, 2].map(value => (
               <option key={value} value={value}>
-                {t('panel.digitsOption', { count: value })}
+                {t('panel.digitsOption', { n: value })}
               </option>
             ))}
           </select>
