@@ -139,7 +139,7 @@ npm run build     # 产物在 dist/
 npm run preview   # 用生产构建起本地服务（http://localhost:4173），确认无误再上传
 ```
 
-`vite.config.ts` 里 `base: '/'`，按**独立域名根目录**部署（`https://chaoqian.rainy.cc.cd/`）。如果改放子目录，把 `base` 改成 `/plugin/` 之类再构建。
+`vite.config.ts` 里 `base: './'` —— 飞书部署的硬性要求，写绝对路径会部署失败。相对路径在独立域名根目录和子路径下都能正确解析，本地开发、自建域名、插件市场三种场景共用一份配置。
 
 **Nginx 参考配置**
 
@@ -182,7 +182,43 @@ server {
 
 如果服务地址要求域名在开放平台白名单里，填的域名要和证书、白名单完全一致（含不带 www 的写法）。
 
-**发布到插件市场**：在[飞书开放平台](https://open.feishu.cn/app)创建企业自建应用 → 添加「多维表格插件」能力 → 配置服务地址 → 提交审核。
+**发布到插件市场**：在[飞书开放平台](https://open.feishu.cn/app)创建企业自建应用 → 添加仪表盘插件能力 → 配置服务地址与域名白名单 → 申请权限（必须选**用户身份** `user_access_token`）→ 创建版本 → 申请线上发布 → 管理员审核。完整步骤、提审材料与常见驳回原因见 [`docs/插件市场上架提审清单.md`](docs/插件市场上架提审清单.md)。
+
+## 运行环境
+
+**当前分支（`release/node16`）锁死 Node.js 16.19.0 + npm 8.19.3**，因为飞书插件发布规范要求在这套环境下 `npm install` 和 `npm run build` 都通过，审核会看。依赖版本不要随手升：
+
+| 依赖 | 版本 | 为什么不能升 |
+| --- | --- | --- |
+| vite | 4.5.14 | Vite 5+ 要求 Node 18/20+ |
+| @vitejs/plugin-react | 4.3.4 | 6.x 要求 Node 20.19+ |
+| typescript | 5.6.3 | TS 7 要求 Node 16.20+，差 0.0.1 都不行 |
+| i18next / react-i18next | 23.16.8 / 14.1.3 | 27.x / 18.x 要求 Node 22+ |
+| node-releases（overrides） | 2.0.19 | 新版要求 Node 18+，install 时 EBADENGINE |
+
+根目录 `.nvmrc` 已是 `16.19.0`，用 nvm / fnm 直接 `nvm use`。没装版本管理器时用便携版：
+
+```bash
+export PATH="$PWD/.node16/node-v16.19.0-win-x64:$PATH"
+node -v   # v16.19.0
+npm -v    # 8.19.3
+```
+
+注意 i18next 23 把 `count` 当复数保留字（必须是 number），文案占位符统一用 `{{n}}`，不要写回 `{{count}}`。
+
+`market-ready` 分支保留 Node 22 工具链（Vite 8 / TS 7 / React 19 / i18next 27）用于日常开发，**两个分支的 `src` 不能直接互拷 locales**。
+
+## 环境准备与发布自检
+
+完整清单见 [`docs/发布环境准备清单.md`](docs/发布环境准备清单.md)：账号与权限、Node 16.19.0 发布工具链、HTTPS 调试环境、部署与审核四层逐项列明，并附本项目当前状态表。
+
+随时可以跑一遍自检（只读，不改文件，Node 16 / 22 都能跑）：
+
+```bash
+node scripts/check-env.mjs
+```
+
+检查工具链版本、依赖完整性、dist 产物与相对路径引用、`base` 配置、本地证书有效期、Git 状态，并列出无法自动检测、需要到开放平台人工确认的事项（应用发布状态、权限 scope、可用范围、域名白名单、iframe 嵌入）。
 
 ## 换电脑继续开发
 

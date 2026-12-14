@@ -117,7 +117,7 @@ export function FilterBar({
             ) : activeCount > 0 ? (
               <>{t('common.recordsFiltered', { from: total.toLocaleString(), to: filtered.toLocaleString() })}</>
             ) : (
-              <>{t('common.records', { count: total.toLocaleString() })}</>
+              <>{t('common.records', { n: total.toLocaleString() })}</>
             )}
           </span>
 

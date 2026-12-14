@@ -48,5 +48,8 @@ export default defineConfig({
   preview: {
     port: 4173,
     strictPort: true,
+    // 预览也用同一张 mkcert 证书：vite 自签的那张 TLS 版本太老，
+    // Chromium 120 会直接 ERR_SSL_VERSION_OR_CIPHER_MISMATCH，冒烟脚本起不来。
+    https,
   },
 });

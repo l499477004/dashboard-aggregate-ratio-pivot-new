@@ -460,7 +460,7 @@ export function PivotTable({
         <div className="dist">
           <div className="dist-head">
             <span className="dist-title">{t('pivot.distTitle', { label: distribution.label })}</span>
-            <span className="dist-sub">{t('pivot.distSub', { count: distTotal.toLocaleString() })}</span>
+            <span className="dist-sub">{t('pivot.distSub', { n: distTotal.toLocaleString() })}</span>
           </div>
           <div className="dist-list">
             {distribution.buckets.map(bucket => (
@@ -469,7 +469,7 @@ export function PivotTable({
                 key={bucket.label}
                 title={t('pivot.distItemTip', {
                   label: bucket.label,
-                  count: bucket.count,
+                  n: bucket.count,
                   share: Math.round(bucket.share * 100),
                 })}
               >

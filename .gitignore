@@ -1,4 +1,5 @@
 node_modules
+node_modules.node22
 # dist 需要随仓库提交：开发者中心按代码仓库发布时要求 dist 根目录有 index.html
 .shots
 *.log
