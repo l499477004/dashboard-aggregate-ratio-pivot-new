@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import type { ICategory, IData, IDataRange } from '@lark-base-open/js-sdk';
 import { resolveHost } from './lib/host';
@@ -26,6 +27,7 @@ import { DevBar } from './components/DevBar';
 import './styles.css';
 
 export default function App() {
+  const { t } = useTranslation();
   const [api, setApi] = useState<HostApi | null>(null);
   const [state, setState] = useState<PluginState>('View');
   const [theme, setTheme] = useState<HostTheme>(LIGHT_THEME);
@@ -41,6 +43,8 @@ export default function App() {
   const [localTable, setLocalTable] = useState<LocalTable | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
+  /* 初始化失败时把原因直接显示在页面上，别只留一个无限转圈 */
+  const [initError, setInitError] = useState('');
   const [reloadSeq, setReloadSeq] = useState(0);
   /* 读记录失败时的兜底：退回宿主汇总（不支持筛选） */
   const [fallback, setFallback] = useState<IData>([]);
@@ -85,32 +89,49 @@ export default function App() {
 
     async function init() {
       setReady(false);
-      const list = await api!.getTableList();
-      if (!alive) return;
-      setTables(list);
+      setInitError('');
+      try {
+        const list = await api!.getTableList();
+        if (!alive) return;
+        setTables(list);
 
-      let next = await api!.getConfig();
-      if (!next && list[0]) {
-        const cats = await api!.getCategories(list[0].id);
-        next = buildDefaultConfig(list[0].id, cats);
+        let next = await api!.getConfig();
+        if (!next && list[0]) {
+          const fields = await api!.getFieldList(list[0].id);
+          next = buildDefaultConfig(list[0].id, fields);
+        }
+        if (!alive) return;
+
+        if (!next) {
+          setConfig(null);
+          return;
+        }
+
+        setConfig(next);
+
+        // 元数据拿不到也不能卡住首帧：空列表顶多让下拉暂时是空的
+        let cats: ICategory[] = [];
+        let rng: IDataRange[] = [];
+        try {
+          [cats, rng] = await Promise.all([
+            api!.getFieldList(next.tableId, next.viewId),
+            api!.getTableDataRange(next.tableId),
+          ]);
+        } catch (error) {
+          console.warn('[插件] 字段列表/数据范围读取失败：', error);
+        }
+        if (!alive) return;
+        setCategories(cats);
+        setRanges(rng);
+      } catch (error) {
+        console.error('[插件] 初始化失败：', error);
+        if (alive) {
+          setConfig(null);
+          setInitError(error instanceof Error ? error.message : String(error));
+        }
+      } finally {
+        if (alive) setReady(true);
       }
-      if (!alive) return;
-
-      if (!next) {
-        setConfig(null);
-        setReady(true);
-        return;
-      }
-
-      setConfig(next);
-      const [cats, rng] = await Promise.all([
-        api!.getCategories(next.tableId),
-        api!.getTableDataRange(next.tableId),
-      ]);
-      if (!alive) return;
-      setCategories(cats);
-      setRanges(rng);
-      setReady(true);
     }
 
     init();
@@ -118,6 +139,24 @@ export default function App() {
       alive = false;
     };
   }, [api, state]);
+
+  /**
+   * 换视图后字段顺序可能不一样（视图能调字段顺序、能隐藏字段），
+   * 配置面板的下拉要跟着重新拉一次，否则还是上一个视图的顺序。
+   */
+  useEffect(() => {
+    if (!api || !config?.tableId) return;
+    let alive = true;
+    api
+      .getFieldList(config.tableId, config.viewId)
+      .then(fields => {
+        if (alive) setCategories(fields);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [api, config?.tableId, config?.viewId]);
 
   /**
    * 读记录。只在换表、换视图、手动刷新时重跑 —— 改筛选条件不需要重新拉数据，
@@ -192,6 +231,23 @@ export default function App() {
     });
   }, [api]);
 
+  /**
+   * 多维表格里的记录变了要重新取数（发布规范明确要求监听 onDataChange）。
+   * 宿主给的那份 data 只当「变化信号」用 —— 我们自己的聚合口径和宿主不一样，
+   * 拿它当数据会串味；但可以拿它做去重，内容没变就不重取，
+   * 免得切片器拖动这类高频回调把整表记录反复拉一遍。
+   */
+  const lastDataKey = useRef('');
+  useEffect(() => {
+    if (!api || isConfigState) return;
+    return api.onDataChange(next => {
+      const key = JSON.stringify(next);
+      if (key === lastDataKey.current) return;
+      lastDataKey.current = key;
+      setReloadSeq(n => n + 1);
+    });
+  }, [api, isConfigState]);
+
   /* 换表时旧筛选的字段已经不在了，清空避免筛出空表 */
   useEffect(() => {
     setFilterState(EMPTY_FILTER);
@@ -204,7 +260,10 @@ export default function App() {
   const handleTableChange = useCallback(
     async (tableId: string) => {
       if (!api) return;
-      const [cats, rng] = await Promise.all([api.getCategories(tableId), api.getTableDataRange(tableId)]);
+      const [cats, rng] = await Promise.all([
+        api.getFieldList(tableId),
+        api.getTableDataRange(tableId),
+      ]);
       setCategories(cats);
       setRanges(rng);
       setConfig(prev => {
@@ -396,7 +455,7 @@ export default function App() {
     return (
       <div className="app theme-light">
         <main className="stage">
-          <div className="placeholder">正在连接多维表格…</div>
+          <div className="placeholder">{t('app.connecting')}</div>
         </main>
       </div>
     );
@@ -436,20 +495,20 @@ export default function App() {
         )}
 
         {pending ? (
-          <div className="placeholder">正在读取数据…</div>
+          <div className="placeholder">{t('app.loadingData')}</div>
         ) : !config ? (
-          <div className="placeholder">还没有配置数据源，请在右侧完成设置。</div>
+          <div className="placeholder">{initError || t('app.noConfig')}</div>
         ) : loadError && !fallback.length ? (
           <div className="placeholder">
-            读取数据表失败：{loadError}
+            {t('app.loadTableFailed', { error: loadError })}
             <br />
-            请确认插件对该数据表有阅读权限。
+            {t('app.loadTableFailedTip')}
           </div>
         ) : config.layout === 'horizontal' && pivotResult ? (
           <PivotTable
             config={config}
             result={pivotResult}
-            groupLabel={fieldNameOf(config.groupFieldId) || '行'}
+            groupLabel={fieldNameOf(config.groupFieldId) || t('app.groupFallback')}
             displayLabels={config.displayFieldIds.map(fieldNameOf)}
             distribution={distribution}
             onSort={handleSort}
@@ -458,7 +517,7 @@ export default function App() {
         ) : tableResult ? (
           <MetricTable config={config} result={tableResult} />
         ) : (
-          <div className="placeholder">正在计算…</div>
+          <div className="placeholder">{t('app.calculating')}</div>
         )}
       </main>
 

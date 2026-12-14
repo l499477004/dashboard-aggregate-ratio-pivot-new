@@ -19,7 +19,12 @@ const https =
     : undefined;
 
 export default defineConfig({
-  base: '/',
+  /*
+   * 飞书发布要求：base 必须是 './'，绝对路径会导致部署失败。
+   * 相对路径在「独立域名根目录」和「子路径」两种部署下都能正确解析，
+   * 所以本地开发、自建域名、开发者中心三种场景可以共用一份配置。
+   */
+  base: './',
   plugins: [react()],
   build: {
     outDir: 'dist',

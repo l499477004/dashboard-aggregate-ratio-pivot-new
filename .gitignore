@@ -1,5 +1,5 @@
 node_modules
-dist
+# dist 需要随仓库提交：开发者中心按代码仓库发布时要求 dist 根目录有 index.html
 .shots
 *.log
 .DS_Store
@@ -12,3 +12,10 @@ rootCA.pem
 
 # 本地开发证书（含私钥），绝不能进仓库
 .local-https/
+
+# Node 16 自测用便携环境，不入库
+.node16/
+
+# 这两个目录已从远端仓库移除，只在本地保留
+port-forward/
+.workbuddy-ai/

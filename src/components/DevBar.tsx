@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { mockControls } from '../lib/mock';
 
 const STATES: { key: 'Config' | 'View' | 'FullScreen'; label: string }[] = [
-  { key: 'Config', label: '配置态' },
-  { key: 'View', label: '展示态' },
-  { key: 'FullScreen', label: '全屏' },
+  { key: 'Config', label: 'dev.config' },
+  { key: 'View', label: 'dev.view' },
+  { key: 'FullScreen', label: 'dev.fullscreen' },
 ];
 
 /**
@@ -12,6 +13,7 @@ const STATES: { key: 'Config' | 'View' | 'FullScreen'; label: string }[] = [
  * 切片器已不再模拟 —— 真实宿主不会把切片器传给插件，筛选统一走配置面板。
  */
 export function DevBar() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState(mockControls.state);
 
@@ -22,7 +24,7 @@ export function DevBar() {
       {open && (
         <div className="devbar-panel">
           <div className="devbar-group">
-            <em>宿主状态</em>
+            <em>{t('dev.state')}</em>
             {STATES.map(item => (
               <button
                 key={item.key}
@@ -30,7 +32,7 @@ export function DevBar() {
                 className={state === item.key ? 'on' : ''}
                 onClick={() => mockControls.setState(item.key)}
               >
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
@@ -39,7 +41,7 @@ export function DevBar() {
 
       <button type="button" className="devbar-toggle" onClick={() => setOpen(!open)}>
         <span className="devbar-dot" />
-        本地预览
+        {t('dev.mock')}
         <span className="devbar-arrow">{open ? '▾' : '▴'}</span>
       </button>
     </div>

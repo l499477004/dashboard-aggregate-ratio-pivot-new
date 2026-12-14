@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { distinctValues } from '../lib/local';
 import type { FilterState, LocalField, LocalTable } from '../lib/types';
 
@@ -40,6 +41,7 @@ export function FilterBar({
   onChange,
   onReload,
 }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState<string | null>(null);
 
   const dateFilter = state.dateFilter;
@@ -67,7 +69,7 @@ export function FilterBar({
 
   const dateLabel = dateActive
     ? `${shortDate(dateFilter?.start ?? '') || '…'} ~ ${shortDate(dateFilter?.end ?? '') || '…'}`
-    : '日期';
+    : t('filter.date');
 
   if (!fields.length && !dateField) return null;
 
@@ -102,22 +104,20 @@ export function FilterBar({
 
         {activeCount > 0 && (
           <button type="button" className="fb-clear" onClick={clearAll}>
-            清空
+            {t('common.clear')}
           </button>
         )}
 
         <div className="fb-meta-group">
           <span className="fb-meta">
             {loading ? (
-              '读取中…'
+              t('common.loading')
             ) : error ? (
-              <span className="fb-error">读取失败</span>
+              <span className="fb-error">{t('common.loadFailed')}</span>
             ) : activeCount > 0 ? (
-              <>
-                <em>{total.toLocaleString()}</em> → <b>{filtered.toLocaleString()}</b> 条
-              </>
+              <>{t('common.recordsFiltered', { from: total.toLocaleString(), to: filtered.toLocaleString() })}</>
             ) : (
-              <>共 {total.toLocaleString()} 条</>
+              <>{t('common.records', { count: total.toLocaleString() })}</>
             )}
           </span>
 
@@ -126,8 +126,8 @@ export function FilterBar({
             className="fb-reload"
             onClick={onReload}
             disabled={loading}
-            title="重新读取记录"
-            aria-label="重新读取记录"
+            title={t('common.reload')}
+            aria-label={t('common.reload')}
           >
             ⟳
           </button>
@@ -144,7 +144,7 @@ export function FilterBar({
                 className="fb-panel-clear"
                 onClick={() => onChange({ ...state, dateFilter: null })}
               >
-                清空
+                {t('common.clear')}
               </button>
             )}
           </div>
@@ -175,7 +175,7 @@ export function FilterBar({
               className="fb-panel-clear"
               onClick={() => onChange({ ...state, filters: state.filters.filter(item => item.fieldId !== open) })}
             >
-              清空
+              {t('common.clear')}
             </button>
           </div>
           <div className="fb-chips">
@@ -190,11 +190,11 @@ export function FilterBar({
               </button>
             ))}
           </div>
-          <p className="fb-hint">不选 = 全部；多选为「或」</p>
+          <p className="fb-hint">{t('filter.hint')}</p>
         </div>
       )}
 
-      {error && !loading && <p className="fb-error-line">读取记录失败：{error}</p>}
+      {error && !loading && <p className="fb-error-line">{t('filter.error', { error })}</p>}
     </section>
   );
 }

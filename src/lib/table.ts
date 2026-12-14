@@ -1,5 +1,6 @@
 import type { IData, IDataItem } from '@lark-base-open/js-sdk';
 import type { PluginConfig, RollupKey, RowConfig, SortState } from './types';
+import { t } from '../i18n';
 
 export interface MetricRef {
   fieldId: string;
@@ -154,7 +155,7 @@ export function normalizeGroups(data: IData | undefined, seriesCount: number): P
         if (fromKey) head = [String(fromKey)];
       }
 
-      const label = head[0] || row[0]?.text || `第 ${index + 1} 行`;
+      const label = head[0] || row[0]?.text || t('table.rowN', { n: index + 1 });
       return { head, label: String(label), values: cells.map(cell => toNumber(cell)) };
     });
 }
@@ -279,7 +280,7 @@ export function formatValue(value: number, decimals: number, unit: PluginConfig[
   const [intPart, decimalPart] = fixed.split('.');
   const withComma = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const body = decimalPart ? `${withComma}.${decimalPart}` : withComma;
-  return unit === 'wan' ? `${body} 万` : body;
+  return unit === 'wan' ? t('table.wan', { value: body }) : body;
 }
 
 export function formatPercent(ratio: number | null, decimals: number): string {
@@ -373,13 +374,13 @@ export function computeDistribution(
   return ranges.map((range, index) => {
     let label: string;
     if (!edges.length) {
-      label = '全部';
+      label = t('band.all');
     } else if (index === 0) {
-      label = `< ${trimNumber(edges[0])}%`;
+      label = t('band.lt', { value: trimNumber(edges[0]) });
     } else if (index === ranges.length - 1) {
-      label = `≥ ${trimNumber(edges[edges.length - 1])}%`;
+      label = t('band.gte', { value: trimNumber(edges[edges.length - 1]) });
     } else {
-      label = `${trimNumber(range.min)}% ~ ${trimNumber(range.max)}%`;
+      label = t('band.range', { from: trimNumber(range.min), to: trimNumber(range.max) });
     }
     return { label, count: counts[index], share: total ? counts[index] / total : 0 };
   });

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -55,7 +56,8 @@ export function PivotTable({
   onSort,
   onWidthsChange,
 }: Props) {
-  const title = config.title || 'SKU 指标占比';
+  const { t } = useTranslation();
+  const title = config.title || t('pivot.defaultTitle');
   const empty = result.rows.length === 0;
   const distTotal = distribution ? distribution.buckets.reduce((sum, item) => sum + item.count, 0) : 0;
   const distMax = distribution ? Math.max(...distribution.buckets.map(item => item.count), 1) : 1;
@@ -247,7 +249,7 @@ export function PivotTable({
   const resizer = (key: string) => (
     <span
       className="pt-resize"
-      title="拖动调整列宽，双击恢复默认"
+      title={t('pivot.resizeTitle')}
       onPointerDown={event => beginResize(key, event)}
       onPointerMove={moveResize}
       onPointerUp={endResize}
@@ -294,12 +296,12 @@ export function PivotTable({
           {title}
         </h2>
         <span className="rt-base">
-          占比基准 <b>{result.baseLabel}</b>
+          {t('pivot.base')} <b>{result.baseLabel}</b>
         </span>
       </header>
 
       {empty ? (
-        <div className="rt-empty">还没有数据。若已设置筛选，请放宽筛选条件或点「刷新」重新读取。</div>
+        <div className="rt-empty">{t('pivot.empty')}</div>
       ) : (
         <div className="pt-scroll">
           <table
@@ -370,20 +372,18 @@ export function PivotTable({
                   return (
                     <Fragment key={metric.id}>
                       <th className={`pt-sub ${alt(index)}`}>
-                        <span className="pt-th-text">汇总</span>
+                        <span className="pt-th-text">{t('pivot.summary')}</span>
                         {resizer(`${metric.id}:val`)}
                       </th>
                       <th
                         className={`pt-sub pt-sortable ${active ? 'is-sorted' : ''} ${alt(index)}`}
                         onClick={() => onSort?.(index, nextOrder(index))}
                         title={
-                          active && result.sort?.byValue
-                            ? '基准列按汇总值排序，点击切换方向'
-                            : '点击按该占比排序'
+                          active && result.sort?.byValue ? t('pivot.sortTipBase') : t('pivot.sortTip')
                         }
                       >
                         <span className="pt-th-text">
-                          占比
+                          {t('pivot.ratio')}
                           {active && (
                             <span className="pt-sort-arrow">{result.sort?.order === 'asc' ? '▲' : '▼'}</span>
                           )}
@@ -428,7 +428,7 @@ export function PivotTable({
               <tfoot>
                 <tr>
                   <td className={`pt-label ${frozenCls(0)}`} style={frozenStyle(0)}>
-                    合计
+                    {t('pivot.total')}
                   </td>
                   {displayLabels.map((label, index) => (
                     <td
@@ -459,15 +459,19 @@ export function PivotTable({
       {!empty && distribution && distribution.buckets.length > 0 && (
         <div className="dist">
           <div className="dist-head">
-            <span className="dist-title">{distribution.label} 分布</span>
-            <span className="dist-sub">共 {distTotal.toLocaleString()} 个</span>
+            <span className="dist-title">{t('pivot.distTitle', { label: distribution.label })}</span>
+            <span className="dist-sub">{t('pivot.distSub', { count: distTotal.toLocaleString() })}</span>
           </div>
           <div className="dist-list">
             {distribution.buckets.map(bucket => (
               <div
                 className="dist-row"
                 key={bucket.label}
-                title={`${bucket.label}：${bucket.count} 个（${Math.round(bucket.share * 100)}%）`}
+                title={t('pivot.distItemTip', {
+                  label: bucket.label,
+                  count: bucket.count,
+                  share: Math.round(bucket.share * 100),
+                })}
               >
                 <span className="dist-label" title={bucket.label}>
                   {bucket.label}

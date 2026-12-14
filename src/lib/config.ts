@@ -11,14 +11,16 @@ import {
 } from '@lark-base-open/js-sdk';
 import type { DistributionConfig, PluginConfig, RatioBarConfig, RollupKey, RowConfig } from './types';
 import { collectMetrics } from './table';
+import { t } from '../i18n';
 
 export const ACCENT_PRESETS = ['#3370FF', '#14C9C9', '#FF7D00', '#F53F3F', '#7816FF', '#00B42A'];
 
+/** 聚合方式的 i18n key，渲染时再翻译（配置里只存 SUM/AVERAGE 这种稳定值） */
 export const ROLLUP_LABEL: Record<RollupKey, string> = {
-  SUM: '求和',
-  AVERAGE: '平均值',
-  MAX: '最大值',
-  MIN: '最小值',
+  SUM: 'rollup.SUM',
+  AVERAGE: 'rollup.AVERAGE',
+  MAX: 'rollup.MAX',
+  MIN: 'rollup.MIN',
 };
 
 const AMOUNT_HINTS = /金额|销售额|收入|营收|成本|费用|费|毛利|利润|支出|回款|应收/;
@@ -143,7 +145,7 @@ export function buildDefaultConfig(tableId: string, categories: ICategory[]): Pl
   if (!hasGross && amountField && costField) {
     const diffRow = createRow(amountField.fieldId, 'diff');
     diffRow.subtrahendId = costField.fieldId;
-    diffRow.label = '毛利额';
+    diffRow.label = t('config.grossProfit');
     diffRow.includeInTotal = false;
     rows.splice(1, 0, diffRow);
   }

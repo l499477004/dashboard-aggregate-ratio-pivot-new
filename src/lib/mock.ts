@@ -432,7 +432,8 @@ class MockHost implements HostApi {
     return TABLES;
   }
 
-  async getCategories(): Promise<ICategory[]> {
+  async getFieldList(): Promise<ICategory[]> {
+    // 本地预览没有真实视图，直接按 FIELDS 的声明顺序返回
     return FIELDS;
   }
 

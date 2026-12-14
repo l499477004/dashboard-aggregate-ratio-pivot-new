@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ICategory, IDataRange } from '@lark-base-open/js-sdk';
 import { ACCENT_PRESETS, ROLLUP_LABEL, createRow, isGroupableField, isNumericField } from '../lib/config';
 import { isFilterableType } from '../lib/local';
 import { RATIO_BAND_COLORS } from '../lib/table';
+import { t } from '../i18n';
+import { SearchSelect } from './SearchSelect';
 import type { PluginConfig, RollupKey, RowConfig, TableMeta } from '../lib/types';
 
 interface Props {
@@ -72,12 +75,13 @@ function DistributionSection({
   options: { id: string; label: string }[];
   onPatch: (patch: Partial<PluginConfig>) => void;
 }) {
+  const { t } = useTranslation();
   const patch = (next: Partial<PluginConfig['distribution']>) =>
     onPatch({ distribution: { ...config.distribution, ...next } });
 
   return (
     <section className="field-group">
-      <label className="field-label">分布统计</label>
+      <label className="field-label">{t('panel.distribution')}</label>
 
       <label className="switch">
         <input
@@ -85,22 +89,16 @@ function DistributionSection({
           checked={config.distribution.enabled}
           onChange={event => patch({ enabled: event.target.checked })}
         />
-        <span>表格下方显示占比分布</span>
+        <span>{t('panel.distributionSwitch')}</span>
       </label>
 
       {config.distribution.enabled && (
         <>
-          <select
-            className="control"
+          <SearchSelect
             value={config.distribution.rowId}
-            onChange={event => patch({ rowId: event.target.value })}
-          >
-            {options.map(option => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            options={options.map(option => ({ value: option.id, label: option.label }))}
+            onChange={rowId => patch({ rowId })}
+          />
 
           <BoundsInput
             value={config.distribution.bounds}
@@ -108,10 +106,7 @@ function DistributionSection({
             onChange={bounds => patch({ bounds })}
           />
 
-          <p className="field-tip">
-            按所选指标的占比分区间，统计每段有多少行。边界单位 %，逗号分隔：0, 5, 10, 20 会切成
-            &lt;0、0~5、5~10、10~20、≥20 五段。
-          </p>
+          <p className="field-tip">{t('panel.distributionTip')}</p>
         </>
       )}
     </section>
@@ -126,6 +121,7 @@ function RatioBarSection({
   config: PluginConfig;
   onPatch: (patch: Partial<PluginConfig>) => void;
 }) {
+  const { t } = useTranslation();
   const patch = (next: Partial<PluginConfig['ratioBar']>) =>
     onPatch({ ratioBar: { ...config.ratioBar, ...next } });
 
@@ -135,8 +131,8 @@ function RatioBarSection({
   return (
     <section className="field-group">
       <label className="field-label">
-        占比进度条
-        <span className="field-count">{config.ratioBar.enabled ? '开' : '关'}</span>
+        {t('panel.ratioBar')}
+        <span className="field-count">{config.ratioBar.enabled ? t('panel.on') : t('panel.off')}</span>
       </label>
 
       <label className="switch">
@@ -145,7 +141,7 @@ function RatioBarSection({
           checked={config.ratioBar.enabled}
           onChange={event => patch({ enabled: event.target.checked })}
         />
-        <span>在占比列显示进度条</span>
+        <span>{t('panel.ratioBarSwitch')}</span>
       </label>
 
       {config.ratioBar.enabled && (
@@ -156,7 +152,7 @@ function RatioBarSection({
               checked={config.ratioBar.colored}
               onChange={event => patch({ colored: event.target.checked })}
             />
-            <span>按数值区间区分颜色</span>
+            <span>{t('panel.ratioBarColored')}</span>
           </label>
 
           {config.ratioBar.colored && (
@@ -172,9 +168,7 @@ function RatioBarSection({
                 ))}
               </div>
 
-              <p className="field-tip">
-                分界点单位 %，逗号分隔，有 N 个分界点就分 N+1 段。负值固定落在第一段（红）。
-              </p>
+              <p className="field-tip">{t('panel.ratioBarTip')}</p>
             </>
           )}
         </>
@@ -185,10 +179,10 @@ function RatioBarSection({
 
 /** 第 index 段的区间文案，和 ratioBandIndex 的口径保持一致 */
 function bandLabel(index: number, bounds: number[]): string {
-  if (!bounds.length) return '全部';
-  if (index === 0) return `< ${trim(bounds[0])}%`;
-  if (index >= bounds.length) return `≥ ${trim(bounds[bounds.length - 1])}%`;
-  return `${trim(bounds[index - 1])}% ~ ${trim(bounds[index])}%`;
+  if (!bounds.length) return t('band.all');
+  if (index === 0) return t('band.lt', { value: trim(bounds[0]) });
+  if (index >= bounds.length) return t('band.gte', { value: trim(bounds[bounds.length - 1]) });
+  return t('band.range', { from: trim(bounds[index - 1]), to: trim(bounds[index]) });
 }
 
 function trim(value: number): string {
@@ -206,10 +200,13 @@ export function ConfigPanel({
   onPatch,
   onTableChange,
   onSave,
-}: Props) {  if (!config) {
+}: Props) {
+  const { t } = useTranslation();
+
+  if (!config) {
     return (
       <aside className="panel">
-        <div className="panel-empty">数据源还没加载完成</div>
+        <div className="panel-empty">{t('panel.empty')}</div>
       </aside>
     );
   }
@@ -224,6 +221,13 @@ export function ConfigPanel({
 
   const rowLabel = (row: RowConfig) =>
     row.label || (row.kind === 'diff' ? `${nameOf(row.fieldId)} − ${nameOf(row.subtrahendId)}` : nameOf(row.fieldId));
+
+  /* 指标行也用同一个选择器：字段多了照样能搜，顺带带上字段类型图标 */
+  const metricOptions = config.rows.map(row => ({
+    value: row.id,
+    label: rowLabel(row),
+    fieldType: categories.find(field => field.fieldId === row.fieldId)?.fieldType,
+  }));
 
   const patchRow = (id: string, patch: Partial<RowConfig>) => {
     onPatch({ rows: config.rows.map(row => (row.id === id ? { ...row, ...patch } : row)) });
@@ -280,28 +284,22 @@ export function ConfigPanel({
   return (
     <aside className="panel">
       <header className="panel-head">
-        <h3>插件配置</h3>
-        <span className="panel-hint">改动会实时预览</span>
+        <h3>{t('panel.title')}</h3>
+        <span className="panel-hint">{t('panel.hint')}</span>
       </header>
 
       <div className="panel-body">
         <section className="field-group">
-          <label className="field-label">数据表</label>
-          <select
-            className="control"
+          <label className="field-label">{t('panel.table')}</label>
+          <SearchSelect
             value={config.tableId}
-            onChange={event => onTableChange(event.target.value)}
-          >
-            {tables.map(table => (
-              <option key={table.id} value={table.id}>
-                {table.name}
-              </option>
-            ))}
-          </select>
+            options={tables.map(table => ({ value: table.id, label: table.name }))}
+            onChange={onTableChange}
+          />
         </section>
 
         <section className="field-group">
-          <label className="field-label">数据范围</label>
+          <label className="field-label">{t('panel.range')}</label>
           <select
             className="control"
             value={config.viewId || 'ALL'}
@@ -312,7 +310,7 @@ export function ConfigPanel({
               const key = isView ? range.viewId : `ALL-${range.type}`;
               return (
                 <option key={key} value={isView ? range.viewId : 'ALL'}>
-                  {isView ? range.viewName || range.viewId : '全部数据'}
+                  {isView ? range.viewName || range.viewId : t('panel.rangeAll')}
                 </option>
               );
             })}
@@ -321,8 +319,10 @@ export function ConfigPanel({
 
         <section className="field-group">
           <label className="field-label">
-            筛选维度
-            <span className="field-count">{config.filterFieldIds.length || '自动'}</span>
+            {t('panel.filterFields')}
+            <span className="field-count">
+              {config.filterFieldIds.length || t('common.auto')}
+            </span>
           </label>
           <div className="chips">
             {filterCandidates.map(field => {
@@ -340,66 +340,61 @@ export function ConfigPanel({
               );
             })}
           </div>
-          <p className="field-tip">
-            勾选的字段会出现在组件顶部筛选栏，顺序即勾选顺序（最多 6 个）。不勾则自动取店铺、类目这类字段。
-            日期筛选固定用表里第一个日期字段。
-          </p>
+          <p className="field-tip">{t('panel.filterFieldsTip')}</p>
         </section>
 
         <section className="field-group">
-          <label className="field-label">布局</label>
+          <label className="field-label">{t('panel.layout')}</label>
           <div className="segmented">
             <button
               type="button"
               className={config.layout === 'horizontal' ? 'active' : ''}
               onClick={() => onPatch({ layout: 'horizontal' })}
             >
-              行是维度
+              {t('panel.layoutHorizontal')}
             </button>
             <button
               type="button"
               className={config.layout === 'vertical' ? 'active' : ''}
               onClick={() => onPatch({ layout: 'vertical' })}
             >
-              行是指标
+              {t('panel.layoutVertical')}
             </button>
           </div>
           <p className="field-tip">
             {config.layout === 'horizontal'
-              ? '每个 SKU 一行，指标横向展开成「汇总 + 占比」两列。'
-              : '每个指标一行，汇总和占比纵向排列，适合只看总量。'}
+              ? t('panel.layoutHorizontalTip')
+              : t('panel.layoutVerticalTip')}
           </p>
         </section>
 
         {config.layout === 'horizontal' && (
           <section className="field-group">
-            <label className="field-label">行维度</label>
-            <select
-              className="control"
+            <label className="field-label">{t('panel.rowDimension')}</label>
+            <SearchSelect
               value={config.groupFieldId}
-              onChange={event =>
+              placeholder={t('panel.rowDimensionPlaceholder')}
+              options={groupFields.map(field => ({
+                value: field.fieldId,
+                label: field.fieldName,
+                fieldType: field.fieldType,
+              }))}
+              onChange={fieldId =>
                 onPatch({
-                  groupFieldId: event.target.value,
-                  displayFieldIds: config.displayFieldIds.filter(id => id !== event.target.value),
+                  groupFieldId: fieldId,
+                  displayFieldIds: config.displayFieldIds.filter(id => id !== fieldId),
                 })
               }
-            >
-              <option value="">请选择（如 SKU）</option>
-              {groupFields.map(field => (
-                <option key={field.fieldId} value={field.fieldId}>
-                  {field.fieldName}
-                </option>
-              ))}
-            </select>
-            <p className="field-tip">占比按每行自己的基准指标计算，不会跨行串味。</p>
+            />
+            <p className="field-tip">{t('panel.rowDimensionTip')}</p>
           </section>
         )}
 
         {config.layout === 'horizontal' && (
           <section className="field-group">
             <label className="field-label">
-              展示列
-              <span className="field-count">{config.displayFieldIds.length || '无'}</span>
+              {t('panel.displayColumns')}
+              <span className="field-count">{config.displayFieldIds.length || t('common.none')}</span>
             </label>
             <div className="chips">
               {displayFields
@@ -415,52 +410,44 @@ export function ConfigPanel({
                   </button>
                 ))}
             </div>
-            <p className="field-tip">
-              类目、店铺这类描述字段，只显示不参与计算。仪表盘分组维度上限 2 个，建议只加 1 个。
-            </p>
+            <p className="field-tip">{t('panel.displayColumnsTip')}</p>
           </section>
         )}
 
         {config.layout === 'horizontal' && (
           <section className="field-group">
             <label className="field-label">
-              列宽
+              {t('panel.columnWidths')}
               <span className="field-count">
-                {Object.keys(config.columnWidths).length ? `${Object.keys(config.columnWidths).length} 列已调` : '自动'}
+                {Object.keys(config.columnWidths).length
+                  ? t('panel.columnWidthsCount', { count: Object.keys(config.columnWidths).length })
+                  : t('common.auto')}
               </span>
             </label>
             {Object.keys(config.columnWidths).length > 0 && (
               <button type="button" className="ghost-btn" onClick={() => onPatch({ columnWidths: {} })}>
-                恢复自动列宽
+                {t('panel.columnWidthsReset')}
               </button>
             )}
-            <p className="field-tip">
-              在表头的分隔线上左右拖动可以调列宽，双击把手恢复该列默认宽度。拖动结果会跟着配置一起保存。
-            </p>
+            <p className="field-tip">{t('panel.columnWidthsTip')}</p>
           </section>
         )}
 
         <section className="field-group">
-          <label className="field-label">聚合方式</label>
-          <select
-            className="control"
+          <label className="field-label">{t('panel.rollup')}</label>
+          <SearchSelect
             value={config.rollup}
-            onChange={event => onPatch({ rollup: event.target.value as RollupKey })}
-          >
-            {Object.entries(ROLLUP_LABEL).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <p className="field-tip">SKU 日维度明细汇总请用「求和」，占比才是加权后的真实比值。</p>
+            options={Object.entries(ROLLUP_LABEL).map(([key, label]) => ({ value: key, label: t(label) }))}
+            onChange={next => onPatch({ rollup: next as RollupKey })}
+          />
+          <p className="field-tip">{t('panel.rollupTip')}</p>
         </section>
 
         <hr className="panel-divider" />
 
         <section className="field-group">
           <label className="field-label">
-            {config.layout === 'horizontal' ? '指标列' : '指标行'}
+            {config.layout === 'horizontal' ? t('panel.metricsHorizontal') : t('panel.metricsVertical')}
             <span className="field-count">{config.rows.length}</span>
           </label>
 
@@ -477,7 +464,7 @@ export function ConfigPanel({
                   <button
                     type="button"
                     className="row-del"
-                    aria-label="删除"
+                    aria-label={t('panel.delete')}
                     onClick={() => removeRow(row.id)}
                     disabled={config.rows.length <= 1}
                   >
@@ -493,38 +480,34 @@ export function ConfigPanel({
                       patchRow(row.id, { kind: event.target.value as RowConfig['kind'] })
                     }
                   >
-                    <option value="field">字段</option>
-                    <option value="diff">相减</option>
+                    <option value="field">{t('panel.field')}</option>
+                    <option value="diff">{t('panel.diff')}</option>
                   </select>
 
-                  <select
-                    className="control"
+                  <SearchSelect
                     value={row.fieldId}
-                    onChange={event => patchRow(row.id, { fieldId: event.target.value })}
-                  >
-                    {numberFields.map(field => (
-                      <option key={field.fieldId} value={field.fieldId}>
-                        {field.fieldName}
-                      </option>
-                    ))}
-                  </select>
+                    options={numberFields.map(field => ({
+                      value: field.fieldId,
+                      label: field.fieldName,
+                      fieldType: field.fieldType,
+                    }))}
+                    onChange={fieldId => patchRow(row.id, { fieldId })}
+                  />
                 </div>
 
                 {row.kind === 'diff' && (
                   <div className="row-card-mid">
                     <span className="row-op">−</span>
-                    <select
-                      className="control"
+                    <SearchSelect
                       value={row.subtrahendId}
-                      onChange={event => patchRow(row.id, { subtrahendId: event.target.value })}
-                    >
-                      <option value="">选择减数</option>
-                      {numberFields.map(field => (
-                        <option key={field.fieldId} value={field.fieldId}>
-                          {field.fieldName}
-                        </option>
-                      ))}
-                    </select>
+                      emptyLabel={t('panel.subtrahend')}
+                      options={numberFields.map(field => ({
+                        value: field.fieldId,
+                        label: field.fieldName,
+                        fieldType: field.fieldType,
+                      }))}
+                      onChange={subtrahendId => patchRow(row.id, { subtrahendId })}
+                    />
                   </div>
                 )}
 
@@ -535,7 +518,7 @@ export function ConfigPanel({
                       checked={row.includeInTotal !== false}
                       onChange={event => patchRow(row.id, { includeInTotal: event.target.checked })}
                     />
-                    <span>计入合计</span>
+                    <span>{t('panel.includeTotal')}</span>
                   </label>
                 )}
               </div>
@@ -544,35 +527,33 @@ export function ConfigPanel({
 
           <div className="row-actions">
             <button type="button" className="ghost-btn" onClick={addRow}>
-              ＋ 添加指标
+              ＋ {t('panel.addMetric')}
             </button>
             <button type="button" className="ghost-btn" onClick={addDiffRow}>
-              ＋ 相减行
+              ＋ {t('panel.addDiff')}
             </button>
           </div>
         </section>
 
         <section className="field-group">
-          <label className="field-label">占比基准（100%）</label>
-          <select
-            className="control"
+          <label className="field-label">{t('panel.baseRow')}</label>
+          <SearchSelect
             value={config.baseRowId || config.rows[0]?.id || ''}
-            onChange={event => onPatch({ baseRowId: event.target.value })}
-          >
-            {config.rows.map(row => (
-              <option key={row.id} value={row.id}>
-                {rowLabel(row)}
-              </option>
-            ))}
-          </select>
-          <p className="field-tip">选「实际金额」时，毛利额行的占比就是毛利率。</p>
+            options={metricOptions}
+            onChange={baseRowId => onPatch({ baseRowId })}
+          />
+          <p className="field-tip">{t('panel.baseRowTip')}</p>
         </section>
 
         <section className="field-group">
           <label className="field-label">
-            排序
+            {t('panel.sort')}
             <span className="field-count">
-              {config.sortByRatio ? (config.sortOrder === 'asc' ? '升序' : '降序') : '关闭'}
+              {config.sortByRatio
+                ? config.sortOrder === 'asc'
+                  ? t('panel.sortAsc')
+                  : t('panel.sortDesc')
+                : t('panel.sortOff')}
             </span>
           </label>
 
@@ -582,23 +563,17 @@ export function ConfigPanel({
               checked={config.sortByRatio}
               onChange={event => onPatch({ sortByRatio: event.target.checked })}
             />
-            <span>按占比排序</span>
+            <span>{t('panel.sortByRatio')}</span>
           </label>
 
           {config.sortByRatio && (
             <>
-              <select
-                className="control"
+              <SearchSelect
                 value={config.sortRowId}
-                onChange={event => onPatch({ sortRowId: event.target.value })}
-              >
-                <option value="">跟随占比基准</option>
-                {config.rows.map(row => (
-                  <option key={row.id} value={row.id}>
-                    {rowLabel(row)}
-                  </option>
-                ))}
-              </select>
+                emptyLabel={t('panel.sortFollowBase')}
+                options={metricOptions}
+                onChange={sortRowId => onPatch({ sortRowId })}
+              />
 
               <div className="segmented">
                 <button
@@ -606,22 +581,20 @@ export function ConfigPanel({
                   className={config.sortOrder === 'desc' ? 'active' : ''}
                   onClick={() => onPatch({ sortOrder: 'desc' })}
                 >
-                  降序 大→小
+                  {t('panel.sortDescBtn')}
                 </button>
                 <button
                   type="button"
                   className={config.sortOrder === 'asc' ? 'active' : ''}
                   onClick={() => onPatch({ sortOrder: 'asc' })}
                 >
-                  升序 小→大
+                  {t('panel.sortAscBtn')}
                 </button>
               </div>
             </>
           )}
 
-          <p className="field-tip">
-            按所选指标的占比排序，默认降序。展示时点表头的「占比」可以临时切换升降序，只影响当前会话，不写回配置。
-          </p>
+          <p className="field-tip">{t('panel.sortTip')}</p>
         </section>
 
         <RatioBarSection config={config} onPatch={onPatch} />
@@ -637,25 +610,25 @@ export function ConfigPanel({
         <hr className="panel-divider" />
 
         <section className="field-group">
-          <label className="field-label">标题</label>
+          <label className="field-label">{t('panel.titleField')}</label>
           <input
             className="control"
             value={config.title}
-            placeholder="留空显示「指标占比」"
+            placeholder={t('panel.titlePlaceholder')}
             onChange={event => onPatch({ title: event.target.value })}
           />
         </section>
 
         <section className="field-group">
-          <label className="field-label">数值</label>
+          <label className="field-label">{t('panel.value')}</label>
           <div className="row">
             <select
               className="control"
               value={config.unit}
               onChange={event => onPatch({ unit: event.target.value as PluginConfig['unit'] })}
             >
-              <option value="none">原值</option>
-              <option value="wan">万元</option>
+              <option value="none">{t('panel.unitNone')}</option>
+              <option value="wan">{t('panel.unitWan')}</option>
             </select>
             <select
               className="control control-sm"
@@ -664,7 +637,7 @@ export function ConfigPanel({
             >
               {[0, 1, 2].map(value => (
                 <option key={value} value={value}>
-                  {value} 位小数
+                  {t('panel.decimalsOption', { count: value })}
                 </option>
               ))}
             </select>
@@ -672,7 +645,7 @@ export function ConfigPanel({
         </section>
 
         <section className="field-group">
-          <label className="field-label">占比小数位</label>
+          <label className="field-label">{t('panel.ratioDecimals')}</label>
           <select
             className="control"
             value={String(config.ratioDecimals)}
@@ -680,7 +653,7 @@ export function ConfigPanel({
           >
             {[0, 1, 2].map(value => (
               <option key={value} value={value}>
-                {value} 位
+                {t('panel.digitsOption', { count: value })}
               </option>
             ))}
           </select>
@@ -694,7 +667,7 @@ export function ConfigPanel({
                 checked={config.showBar}
                 onChange={event => onPatch({ showBar: event.target.checked })}
               />
-              <span>占比条形</span>
+              <span>{t('panel.bar')}</span>
             </label>
           )}
           <label className="switch">
@@ -703,7 +676,7 @@ export function ConfigPanel({
               checked={config.showTotal}
               onChange={event => onPatch({ showTotal: event.target.checked })}
             />
-            <span>合计行</span>
+            <span>{t('panel.totalRow')}</span>
           </label>
           <label className="switch">
             <input
@@ -711,17 +684,17 @@ export function ConfigPanel({
               checked={config.negativeRed}
               onChange={event => onPatch({ negativeRed: event.target.checked })}
             />
-            <span>负数标红</span>
+            <span>{t('panel.negativeRed')}</span>
           </label>
           <p className="field-tip">
             {config.layout === 'horizontal'
-              ? '合计行是每列所有 SKU 的汇总，占比按汇总值重算。'
-              : '合计行只累加勾了「计入合计」的行。同时有金额和毛利额时，只勾支出项，合计才是支出占销售额的比例。'}
+              ? t('panel.totalTipHorizontal')
+              : t('panel.totalTipVertical')}
           </p>
         </section>
 
         <section className="field-group">
-          <label className="field-label">主题色</label>
+          <label className="field-label">{t('panel.accent')}</label>
           <div className="swatches">
             {ACCENT_PRESETS.map(color => (
               <button
@@ -739,7 +712,7 @@ export function ConfigPanel({
 
       <footer className="panel-foot">
         <button type="button" className="save-btn" onClick={onSave} disabled={saving}>
-          {saving ? '保存中…' : saved ? '已保存' : '保存配置'}
+          {saving ? t('panel.saving') : saved ? t('panel.saved') : t('panel.save')}
         </button>
       </footer>
     </aside>

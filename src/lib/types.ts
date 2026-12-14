@@ -171,7 +171,12 @@ export interface HostApi {
   readonly isMock: boolean;
   readonly state: PluginState;
   getTableList(): Promise<TableMeta[]>;
-  getCategories(tableId: string): Promise<ICategory[]>;
+  /**
+   * 字段列表。必须走 View 模块（view.getFieldMetaList）而不是 Table 模块 ——
+   * 飞书发布规范明确要求，Table 模块返回顺序不稳定，配置面板里的下拉会乱跳。
+   * viewId 为空或找不到时退回该表第一个视图。
+   */
+  getFieldList(tableId: string, viewId?: string): Promise<ICategory[]>;
   getTableDataRange(tableId: string): Promise<IDataRange[]>;
   getConfig(): Promise<PluginConfig | null>;
   saveConfig(config: PluginConfig): Promise<boolean>;

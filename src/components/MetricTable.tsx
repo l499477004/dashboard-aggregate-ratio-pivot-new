@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { barWidth, formatPercent, formatValue, type TableResult } from '../lib/table';
 import type { PluginConfig } from '../lib/types';
 
@@ -7,7 +8,8 @@ interface Props {
 }
 
 export function MetricTable({ config, result }: Props) {
-  const title = config.title || '指标占比';
+  const { t } = useTranslation();
+  const title = config.title || t('metric.defaultTitle');
   const empty = result.rows.length === 0;
 
   const renderValue = (value: number) => {
@@ -26,20 +28,20 @@ export function MetricTable({ config, result }: Props) {
           {title}
         </h2>
         <span className="rt-base">
-          占比基准 <b>{result.baseLabel}</b>
+          {t('pivot.base')} <b>{result.baseLabel}</b>
         </span>
       </header>
 
       {empty ? (
-        <div className="rt-empty">还没有添加指标行，请在右侧配置。</div>
+        <div className="rt-empty">{t('metric.empty')}</div>
       ) : (
         <div className="rt-scroll">
           <table className="rt-table">
             <thead>
               <tr>
-                <th className="rt-col-name">指标</th>
-                <th className="rt-col-value">汇总</th>
-                <th className="rt-col-ratio">占比</th>
+                <th className="rt-col-name">{t('metric.colName')}</th>
+                <th className="rt-col-value">{t('pivot.summary')}</th>
+                <th className="rt-col-ratio">{t('pivot.ratio')}</th>
               </tr>
             </thead>
             <tbody>
@@ -69,7 +71,7 @@ export function MetricTable({ config, result }: Props) {
               <tfoot>
                 <tr>
                   <td className="rt-col-name">
-                    <span className="rt-name">合计</span>
+                    <span className="rt-name">{t('pivot.total')}</span>
                   </td>
                   <td className="rt-col-value">{renderValue(result.total)}</td>
                   <td className="rt-col-ratio">

@@ -216,7 +216,10 @@ src/
 │   ├── PivotTable.tsx      横向透视表（多列冻结、两层表头）
 │   ├── MetricTable.tsx     纵向指标表
 │   ├── ConfigPanel.tsx     右侧配置面板（含筛选）
+│   ├── SearchSelect.tsx    带搜索的字段选择器（字段类型图标 + portal 浮层）
 │   └── DevBar.tsx          仅本地预览出现的调试条
+├── locales/                中 / 英 / 日三语文案
+├── i18n.ts                 语言检测与 i18next 初始化
 └── styles.css              主题变量 + 容器查询自适应
 ```
 
@@ -237,6 +240,16 @@ src/
 **配置持久化**：插件设置放在 `IConfig.customConfig` 里随 `saveConfig` 一起存，`dataConditions` 只放宿主能理解的数据条件。读取时逐字段兜底，缺失字段用默认值补齐，不会白屏。
 
 **自适应**：CSS 容器查询，卡片拉大拉小字号跟着变；横向布局行维度 + 展示列冻结、两层表头吸顶，列多时横向滚动。
+
+**国际化**：发布到飞书市场必须支持中 / 日 / 英三种语言。启动时用 `bitable.bridge.getLanguage()` 取宿主语言（1.2 秒超时，取不到就退回 `navigator.language`），再 `initI18n()`，首屏渲染前完成。组件里用 `useTranslation()`，`lib/` 里的格式化函数用 `i18n.ts` 导出的 `t()`。文案在 `src/locales/{zh,en,jp}.json`，键名按 `panel.*` / `pivot.*` 分区。
+
+**字段选择器**：飞书规范要求「字段选择必须能搜索、并用 icon 标记字段类型」，原生 `<select>` 两样都做不到，所以自己写了 `SearchSelect`。浮层用 `createPortal` 挂到 `body` 并 `fixed` 定位 —— 配置面板本身是 `overflow: auto`，绝对定位会被裁掉。portal 脱离了 `.theme-light/.theme-dark` 作用域，打开时要把主题类名和 `--accent` 一起搬过去，否则浮层背景是透明的。
+
+**字段列表来源**：必须走 View 模块（`view.getFieldMetaList()`）而不是 Table 模块，否则返回顺序不稳定，配置面板的下拉会乱跳。
+
+**副本兼容**：读取配置时若 `customConfig` 缺失、或 `dataConditions[0].tableId` 与配置里的表 id 不一致（仪表盘/多维表格被复制过），用 `dataConditions` 里的表 id / 视图 / series / groups 重建配置 —— 这些字段 id 是宿主写的，对新表一定有效；纯展示类设置（标题、小数位、配色、进度条区间）从旧配置搬过来。
+
+**数据变化**：订阅 `dashboard.onDataChange`，收到回调后重新读记录。宿主给的那份 `data` 只当变化信号用（我们的聚合口径和宿主不同），并且按内容去重，避免切片器之类的高频回调把整表反复拉一遍。
 
 ## 对接真实表（T11 SKU日报）
 
