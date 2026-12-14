@@ -115,36 +115,6 @@ bitable.base.getTable(tableId).getRecords()   // 分页拉全量，按 viewId �
 
 纵向布局还多一个「计入合计」开关：合计行只累加勾选的行，避免金额和毛利额同时存在时被重复相加。
 
-## 运行环境
-
-飞书部署环境固定 **Node.js 16.19.0 + npm 8.19.3**，提交前必须在这套环境里通过 `npm install` 和 `npm run build`（文档要求）。所以依赖版本全部锁死，不要随手升级：
-
-| 依赖 | 版本 | 原因 |
-| --- | --- | --- |
-| vite | 4.5.14 | Vite 5+ 要求 Node 18/20+ |
-| @vitejs/plugin-react | 4.3.4 | 6.x 要求 Node 20.19+ |
-| typescript | 5.6.3 | TS 7 要求 Node 16.20+，刚好差一点 |
-| i18next / react-i18next | 23.16.8 / 14.1.3 | 27.x / 18.x 要求 Node 22+ |
-| node-releases（override） | 2.0.19 | 新版要求 Node 18+，会在 npm install 时报 EBADENGINE |
-
-仓库根目录有 `.nvmrc`，用 nvm / fnm 的话 `nvm use` 即可切到 16.19.0。本机没装版本管理器时，也可以把便携版 Node 解压到 `.node16/node-v16.19.0-win-x64/`，然后临时改 PATH：
-
-```bash
-export PATH="$PWD/.node16/node-v16.19.0-win-x64:$PATH"
-node -v   # v16.19.0
-npm -v    # 8.19.3
-```
-
-**文档规定的自测**（两条都必须成功）：
-
-```bash
-rm -rf node_modules
-npm install
-npm run build
-```
-
-实测输出：71 个包安装完成，`tsc --noEmit` 和 `vite build` 均通过，产物 `dist/index.html` 引用的是 `./assets/...`。
-
 ## 本地预览
 
 ```bash
@@ -169,7 +139,7 @@ npm run build     # 产物在 dist/
 npm run preview   # 用生产构建起本地服务（http://localhost:4173），确认无误再上传
 ```
 
-`vite.config.ts` 里 `base: './'` —— 飞书部署的硬性要求，写绝对路径会部署失败。相对路径在独立域名根目录和子路径下都能正确解析，本地开发、自建域名、开发者中心可以共用一份配置。
+`vite.config.ts` 里 `base: '/'`，按**独立域名根目录**部署（`https://chaoqian.rainy.cc.cd/`）。如果改放子目录，把 `base` 改成 `/plugin/` 之类再构建。
 
 **Nginx 参考配置**
 
